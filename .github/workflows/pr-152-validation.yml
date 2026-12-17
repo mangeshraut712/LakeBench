@@ -1,0 +1,32 @@
+name: PR 152 isolated Polars validation
+
+on:
+  push:
+    branches: [validation/polars-152-20261217]
+
+permissions:
+  contents: read
+
+jobs:
+  polars:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+      - name: Install declared Polars and generator dependencies
+        run: uv sync --group dev --extra polars --extra tpcds_datagen --extra tpch_datagen
+      - name: Run all four workloads and both baseline controls
+        env:
+          POLARS_OUTCOME_DIR: ${{ runner.temp }}/polars-outcomes
+        run: uv run pytest tests/integration/test_polars.py -v -s --tb=short
+      - name: Preserve query outcomes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: polars-query-outcomes
+          path: ${{ runner.temp }}/polars-outcomes/*.json
+          retention-days: 7
